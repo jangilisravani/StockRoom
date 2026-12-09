@@ -1,3 +1,5 @@
+
+import express from "express";
 import { prisma } from "@stockroom/database";
 
 const app = express();
@@ -8,20 +10,17 @@ app.get("/api/v1/health", (_request, response) => {
   response.status(200).json({ status: "ok" });
 });
 
-// Require a company ID for item operations.
-// Authentication will need to validate this ID before production.
+// Require a company ID for item operations
 app.use("/api/v1/items", (request, response, next) => {
   if (!request.header("x-company-id")) {
-    response.status(400).json({
-      error: "Company ID is required"
-    });
+    response.status(400).json({ error: "Company ID is required" });
     return;
   }
 
   next();
 });
 
-// Get and search items
+// Search and retrieve items
 app.get("/api/v1/items", async (request, response) => {
   try {
     const companyId = request.header("x-company-id")!;
@@ -33,9 +32,9 @@ app.get("/api/v1/items", async (request, response) => {
         ...(search
           ? {
               OR: [
-                { itemName: { contains: search, mode: "insensitive" as const } },
-                { genericName: { contains: search, mode: "insensitive" as const } },
-                { barcode: { contains: search, mode: "insensitive" as const } }
+                { itemName: { contains: search, mode: "insensitive" } },
+                { genericName: { contains: search, mode: "insensitive" } },
+                { barcode: { contains: search, mode: "insensitive" } }
               ]
             }
           : {})
@@ -65,6 +64,7 @@ app.post("/api/v1/items", async (request, response) => {
     } = request.body;
 
     if (!itemName || typeof itemName !== "string" || !itemName.trim()) {
+    if (typeof itemName !== "string" || !itemName.trim()) {
       response.status(400).json({ error: "Item name is required" });
       return;
     }
@@ -157,3 +157,4 @@ app.patch("/api/v1/items/:id/discontinue", async (request, response) => {
 });
 
 export default app;
+
