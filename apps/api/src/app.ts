@@ -48,7 +48,7 @@ app.get("/api/v1/items", async (request, response) => {
   }
 });
 
-// Add an item
+// Add a new item
 app.post("/api/v1/items", async (request, response) => {
   try {
     const companyId = request.header("x-company-id")!;
@@ -63,6 +63,7 @@ app.post("/api/v1/items", async (request, response) => {
       barcode
     } = request.body;
 
+    if (!itemName || typeof itemName !== "string" || !itemName.trim()) {
     if (typeof itemName !== "string" || !itemName.trim()) {
       response.status(400).json({ error: "Item name is required" });
       return;
@@ -103,9 +104,9 @@ app.patch("/api/v1/items/:id", async (request, response) => {
       barcode
     } = request.body;
 
-    const result = await prisma.item.updateMany({
+    const item = await prisma.item.updateMany({
       where: {
-        id: String(request.params.id),
+        id: request.params.id,
         companyId
       },
       data: {
@@ -120,7 +121,7 @@ app.patch("/api/v1/items/:id", async (request, response) => {
       }
     });
 
-    if (result.count === 0) {
+    if (item.count === 0) {
       response.status(404).json({ error: "Item not found" });
       return;
     }
@@ -131,14 +132,14 @@ app.patch("/api/v1/items/:id", async (request, response) => {
   }
 });
 
-// Discontinue an item without deleting its history
+// Discontinue an item without deleting it
 app.patch("/api/v1/items/:id/discontinue", async (request, response) => {
   try {
     const companyId = request.header("x-company-id")!;
 
     const result = await prisma.item.updateMany({
       where: {
-        id: String(request.params.id),
+        id: request.params.id,
         companyId
       },
       data: { isActive: false }
