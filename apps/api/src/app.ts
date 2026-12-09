@@ -1,7 +1,4 @@
-
-import express, { Request, Response } from "express";
 import { prisma } from "@stockroom/database";
-
 
 const app = express();
 
