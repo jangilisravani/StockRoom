@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from "react";
 
-const API_URL = "http://localhost:3000/api/v1/items";
+const API_URL = "/api/v1/items";
 const COMPANY_ID = "demo-company";
 
 type Item = {
