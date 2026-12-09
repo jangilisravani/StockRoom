@@ -6,8 +6,8 @@
 |---|---|---|
 | 1 | Shravani| organization and data loader | Selected |
 | 2 | Dharini | item master and receiving | Selected|
-| 3 | Kashish Agarwal| pending | Not Assigned |
-| 4 | oreva ogboiti | Pending | Not assigned |
+| 3 | Kashish Agarwal| Counts,Ledger,Live Updates | Selected |
+| 4 | oreva ogboiti | Stock Transfer ,Stock Issuing | Selected |
 
 
 ## Team Agreement
