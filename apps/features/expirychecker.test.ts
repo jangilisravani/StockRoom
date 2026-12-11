@@ -1,4 +1,4 @@
-import { checkMedicineExpiry } from "./expiryChecker";
+import { checkMedicineExpiry } from "./expirychecker";
 
 const medicine = {
   name: "Paracetamol",
