@@ -63,7 +63,6 @@ app.post("/api/v1/items", async (request, response) => {
       barcode
     } = request.body;
 
-    if (!itemName || typeof itemName !== "string" || !itemName.trim()) {
     if (typeof itemName !== "string" || !itemName.trim()) {
       response.status(400).json({ error: "Item name is required" });
       return;
