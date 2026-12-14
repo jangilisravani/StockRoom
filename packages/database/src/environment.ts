@@ -13,15 +13,19 @@ export function configureLocalEnvironment(): void {
     loadEnvFile(rootEnvPath);
   }
 
+  if (!process.env.DATABASE_URL) {
   const username = encodeURIComponent(process.env.POSTGRES_USER ?? "stockroom");
   const password = encodeURIComponent(
     process.env.POSTGRES_PASSWORD ?? "change-me-locally",
   );
   const database = encodeURIComponent(process.env.POSTGRES_DB ?? "stockroom");
   const postgresPort = process.env.POSTGRES_PORT ?? "5432";
-  const redisPort = process.env.REDIS_PORT ?? "6379";
 
   process.env.DATABASE_URL =
     `postgresql://${username}:${password}@127.0.0.1:${postgresPort}/${database}?schema=public`;
+}
+
+if (!process.env.REDIS_URL) {
+  const redisPort = process.env.REDIS_PORT ?? "6379";
   process.env.REDIS_URL = `redis://127.0.0.1:${redisPort}`;
 }
