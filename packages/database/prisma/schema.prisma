@@ -1,3 +1,4 @@
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -17,7 +18,7 @@ model Company {
 }
 
 model Item {
-  id           String        @id @default(uuid())
+  id           String   @id @default(uuid())
   companyId    String
   itemName     String
   genericName  String?
@@ -27,15 +28,16 @@ model Item {
   pack         String?
   hsnCode      String?
   barcode      String?
-  isActive     Boolean       @default(true)
+  isActive     Boolean  @default(true)
 
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   company      Company       @relation(fields: [companyId], references: [id])
   variants     ItemVariant[]
 
   @@unique([companyId, barcode])
+  @@unique([companyId, id])
   @@index([companyId, itemName])
   @@index([companyId, genericName])
   @@map("items")
@@ -54,6 +56,8 @@ model Location {
   name   String
   siteId String
   site   Site   @relation(fields: [siteId], references: [id])
+
+  @@index([siteId])
 }
 
 model StaffRole {
@@ -72,7 +76,7 @@ model ItemVariant {
   itemCode  String
 
   company   Company @relation(fields: [companyId], references: [id])
-  item      Item    @relation(fields: [itemId], references: [id])
+  item      Item    @relation(fields: [companyId, itemId], references: [companyId, id])
 
   @@unique([companyId, itemCode])
   @@index([itemId])
