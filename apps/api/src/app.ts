@@ -10,14 +10,29 @@ app.get("/api/v1/health", (_request, response) => {
   response.status(200).json({ status: "ok" });
 });
 
-// Require a company ID for item operations
-app.use("/api/v1/items", (request, response, next) => {
-  if (!request.header("x-company-id")) {
+// Require a company ID and ensure the company exists
+app.use("/api/v1/items", async (request, response, next) => {
+  const companyId = request.header("x-company-id");
+
+  if (!companyId) {
     response.status(400).json({ error: "Company ID is required" });
     return;
   }
 
-  next();
+  try {
+    await prisma.company.upsert({
+      where: { id: companyId },
+      update: {},
+      create: {
+        id: companyId,
+        name: "Demo Company"
+      }
+    });
+
+    next();
+  } catch {
+    response.status(500).json({ error: "Could not verify company" });
+  }
 });
 
 // Search and retrieve items
