@@ -52,6 +52,7 @@ app.get("/api/v1/items", async (request, response) => {
 app.post("/api/v1/items", async (request, response) => {
   try {
     const companyId = request.header("x-company-id")!;
+
     const {
       itemName,
       genericName,
@@ -84,7 +85,9 @@ app.post("/api/v1/items", async (request, response) => {
 
     response.status(201).json(item);
   } catch {
-    response.status(500).json({ error: "Could not create item. Check for duplicate barcode." });
+    response.status(500).json({
+      error: "Could not create item. Check for duplicate barcode."
+    });
   }
 });
 
@@ -92,6 +95,7 @@ app.post("/api/v1/items", async (request, response) => {
 app.patch("/api/v1/items/:id", async (request, response) => {
   try {
     const companyId = request.header("x-company-id")!;
+
     const {
       itemName,
       genericName,
@@ -151,9 +155,10 @@ app.patch("/api/v1/items/:id/discontinue", async (request, response) => {
 
     response.json({ message: "Item discontinued successfully" });
   } catch {
-    response.status(500).json({ error: "Could not discontinue item" });
+    response.status(500).json({
+      error: "Could not discontinue item"
+    });
   }
 });
 
 export default app;
-
