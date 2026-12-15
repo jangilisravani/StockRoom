@@ -1,3 +1,4 @@
+
 import { configureLocalEnvironment } from "./src/environment.js";
 
 configureLocalEnvironment();
@@ -24,7 +25,8 @@ async function main() {
 
     console.log("PASS: Two companies created.");
 
-    // Step 2: Create one item for each company
+    // Create one item for each company
+
     const itemA = await prisma.item.create({
       data: {
         companyId: companyA.id,
@@ -43,7 +45,8 @@ async function main() {
 
     console.log("PASS: Items created for both companies.");
 
-    // Step 3: Create the first item code in Company A
+    // Test 1: Create the first item code
+
     await prisma.itemVariant.create({
       data: {
         companyId: companyA.id,
@@ -54,7 +57,8 @@ async function main() {
 
     console.log("PASS: First item code created.");
 
-    // Step 4: Same code in the same company must fail
+    // Test 2: Duplicate code in the same company must fail
+          // Step 4: Same code in the same company must fail
     let duplicateRejected = false;
 
     try {
@@ -65,6 +69,8 @@ async function main() {
           itemCode: "TEST-001",
         },
       });
+
+       throw new Error("FAIL: Duplicate item code was accepted.");
     } catch (error: any) {
       if (error.code === "P2002") {
         duplicateRejected = true;
@@ -91,9 +97,26 @@ async function main() {
       },
     });
 
-    console.log(
-      "PASS: Same item code accepted in another company."
-    );
+    console.log("PASS: Same item code accepted in another company.");
+
+    // Test 4: Company A cannot reference Company B's item
+    try {
+      await prisma.itemVariant.create({
+        data: {
+          companyId: companyA.id,
+          itemId: itemB.id,
+          itemCode: "TEST-CROSS-001",
+        },
+      });
+
+      throw new Error("FAIL: Cross-company item reference was accepted.");
+    } catch (error: any) {
+      if (error.code === "P2003") {
+        console.log("PASS: Cross-company item reference rejected.");
+      } else {
+        throw error;
+      }
+    }
 
     console.log("\nALL TESTS PASSED!");
   } finally {
