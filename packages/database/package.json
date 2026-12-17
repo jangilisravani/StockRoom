@@ -21,6 +21,8 @@
     "typecheck": "npm run generate && tsc -p tsconfig.json --noEmit",
     "predb:push": "npm run build",
     "db:push": "node scripts/prisma.mjs db push --schema prisma/schema.prisma",
+    "predb:migrate": "npm run build",
+    "db:migrate": "node scripts/prisma.mjs migrate deploy --schema prisma/schema.prisma",
     "predb:studio": "npm run build",
     "db:studio": "node scripts/prisma.mjs studio --schema prisma/schema.prisma"
   },

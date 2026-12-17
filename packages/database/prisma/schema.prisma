@@ -1,4 +1,3 @@
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -9,16 +8,17 @@ datasource db {
 }
 
 model Company {
-  id           String        @id @default(uuid())
-  name         String
-  items        Item[]
-  sites        Site[]
-  staffRoles   StaffRole[]
-  itemVariants ItemVariant[]
+  id             String          @id @default(uuid())
+  name           String
+  items          Item[]
+  sites          Site[]
+  staffRoles     StaffRole[]
+  itemVariants   ItemVariant[]
+  stockMovements StockMovement[]
 }
 
 model Item {
-  id           String   @id @default(uuid())
+  id           String  @id @default(uuid())
   companyId    String
   itemName     String
   genericName  String?
@@ -28,13 +28,14 @@ model Item {
   pack         String?
   hsnCode      String?
   barcode      String?
-  isActive     Boolean  @default(true)
+  isActive     Boolean @default(true)
 
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  company      Company       @relation(fields: [companyId], references: [id])
-  variants     ItemVariant[]
+  company        Company         @relation(fields: [companyId], references: [id])
+  variants       ItemVariant[]
+  stockMovements StockMovement[]
 
   @@unique([companyId, barcode])
   @@unique([companyId, id])
@@ -52,10 +53,11 @@ model Site {
 }
 
 model Location {
-  id     String @id @default(uuid())
-  name   String
-  siteId String
-  site   Site   @relation(fields: [siteId], references: [id])
+  id             String          @id @default(uuid())
+  name           String
+  siteId         String
+  site           Site            @relation(fields: [siteId], references: [id])
+  stockMovements StockMovement[]
 
   @@index([siteId])
 }
@@ -70,14 +72,46 @@ model StaffRole {
 }
 
 model ItemVariant {
-  id        String  @id @default(uuid())
+  id        String @id @default(uuid())
   companyId String
   itemId    String
   itemCode  String
 
-  company   Company @relation(fields: [companyId], references: [id])
-  item      Item    @relation(fields: [companyId, itemId], references: [companyId, id])
+  company Company @relation(fields: [companyId], references: [id])
+  item    Item    @relation(fields: [companyId, itemId], references: [companyId, id])
 
   @@unique([companyId, itemCode])
   @@index([itemId])
+}
+
+enum StockMovementType {
+  OPENING_STOCK
+  RECEIPT
+  ISSUE
+  TRANSFER_IN
+  TRANSFER_OUT
+  ADJUSTMENT
+}
+
+model StockMovement {
+  id             String            @id @default(uuid())
+  companyId      String
+  itemId         String
+  locationId     String
+  movementType   StockMovementType
+  signedQuantity Decimal           @db.Decimal(18, 3)
+  actorRef       String
+  createdAt      DateTime          @default(now())
+  batchNumber    String?
+  expiryDate     DateTime?         @db.Date
+  unitCost       Decimal?          @db.Decimal(18, 4)
+  sourceRef      String?
+
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  item     Item     @relation(fields: [companyId, itemId], references: [companyId, id], onDelete: Restrict)
+  location Location @relation(fields: [locationId], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, sourceRef])
+  @@index([companyId, itemId, locationId, createdAt])
+  @@map("stock_movements")
 }

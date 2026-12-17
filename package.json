@@ -16,6 +16,7 @@
     "typecheck": "npm run build --workspace @stockroom/database && npm run typecheck --workspace @stockroom/api && npm run typecheck --workspace @stockroom/web",
     "lint": "eslint .",
     "db:generate": "npm run generate --workspace @stockroom/database",
+    "db:migrate": "npm run db:migrate --workspace @stockroom/database",
     "db:push": "npm run db:push --workspace @stockroom/database",
     "db:studio": "npm run db:studio --workspace @stockroom/database"
   },

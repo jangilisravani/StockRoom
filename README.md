@@ -34,10 +34,10 @@ The application features and job processors are not implemented yet.
    docker compose up -d
    ```
 
-4. Generate the Prisma client:
+4. Apply the checked-in database migrations (this also generates the Prisma client):
 
    ```sh
-   npm run db:generate
+   npm run db:migrate
    ```
 
 5. Start the frontend and API:
@@ -64,6 +64,8 @@ For example, if the default PostgreSQL port is already in use, set
 `REDIS_PORT=56379`. Then run `docker compose up -d` again. The database and
 Redis ports are only exposed on the local machine. The sample password is a
 local-development placeholder and must not be used as a production credential.
+Use `db:migrate` to install checked-in SQL triggers; `db:push` only synchronizes
+the Prisma schema and does not apply custom migration SQL.
 
 ## Useful commands
 
@@ -74,6 +76,7 @@ local-development placeholder and must not be used as a production credential.
 | `npm run typecheck` | Generate the Prisma client and type-check all workspaces |
 | `npm run lint` | Lint the workspace source |
 | `npm run db:generate` | Generate the Prisma client |
+| `npm run db:migrate` | Apply checked-in Prisma migrations, including custom SQL constraints and triggers |
 | `npm run db:push` | Synchronize the Prisma schema with the local database |
 | `npm run db:studio` | Open Prisma Studio |
 | `docker compose down` | Stop the local PostgreSQL and Redis services |
