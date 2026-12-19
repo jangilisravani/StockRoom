@@ -2,10 +2,11 @@
 import express from "express";
 import { prisma } from "@stockroom/database";
 import { createStockMovementRouter } from "./routes/stockMovements.js";
-
+import clientImportRoutes from "./routes/client-import.routes.js";
 const app = express();
 
 app.use(express.json());
+app.use("/api/v1/imports", clientImportRoutes);
 
 app.get("/api/v1/health", (_request, response) => {
   response.status(200).json({ status: "ok" });
