@@ -15,6 +15,7 @@ model Company {
   staffRoles     StaffRole[]
   itemVariants   ItemVariant[]
   stockMovements StockMovement[]
+  stockTransfers StockTransfer[]
 }
 
 model Item {
@@ -33,9 +34,10 @@ model Item {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  company        Company         @relation(fields: [companyId], references: [id])
+  company        Company             @relation(fields: [companyId], references: [id])
   variants       ItemVariant[]
   stockMovements StockMovement[]
+  transferLines  StockTransferLine[]
 
   @@unique([companyId, barcode])
   @@unique([companyId, id])
@@ -58,6 +60,8 @@ model Location {
   siteId         String
   site           Site            @relation(fields: [siteId], references: [id])
   stockMovements StockMovement[]
+  transfersFrom  StockTransfer[] @relation("TransferSourceLocation")
+  transfersTo    StockTransfer[] @relation("TransferDestinationLocation")
 
   @@index([siteId])
 }
@@ -114,4 +118,51 @@ model StockMovement {
   @@unique([companyId, sourceRef])
   @@index([companyId, itemId, locationId, createdAt])
   @@map("stock_movements")
+}
+
+enum StockTransferStatus {
+  DRAFT
+  DISPATCHED
+  RECEIVED
+}
+
+model StockTransfer {
+  id                    String              @id @default(uuid())
+  companyId             String
+  sourceLocationId      String
+  destinationLocationId String
+  status                StockTransferStatus @default(DRAFT)
+  createdByRef          String
+  dispatchedByRef       String?
+  receivedByRef         String?
+  createdAt             DateTime            @default(now())
+  dispatchedAt          DateTime?
+  receivedAt            DateTime?
+
+  company             Company             @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  sourceLocation      Location            @relation("TransferSourceLocation", fields: [sourceLocationId], references: [id], onDelete: Restrict)
+  destinationLocation Location            @relation("TransferDestinationLocation", fields: [destinationLocationId], references: [id], onDelete: Restrict)
+  lines               StockTransferLine[]
+
+  @@unique([companyId, id])
+  @@index([companyId, status, dispatchedAt])
+  @@map("stock_transfers")
+}
+
+model StockTransferLine {
+  id          String    @id @default(uuid())
+  companyId   String
+  transferId  String
+  itemId      String
+  quantity    Decimal   @db.Decimal(18, 3)
+  batchNumber String?
+  expiryDate  DateTime? @db.Date
+  unitCost    Decimal?  @db.Decimal(18, 4)
+
+  transfer StockTransfer @relation(fields: [companyId, transferId], references: [companyId, id], onDelete: Restrict)
+  item     Item          @relation(fields: [companyId, itemId], references: [companyId, id], onDelete: Restrict)
+
+  @@index([companyId, transferId])
+  @@index([companyId, itemId])
+  @@map("stock_transfer_lines")
 }
