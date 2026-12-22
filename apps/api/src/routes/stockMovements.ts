@@ -191,6 +191,11 @@ export function createStockMovementRouter(
       return;
     }
 
+    if (typeof sourceRef === "string" && sourceRef.trim().startsWith("stock-transfer:")) {
+      response.status(400).json({ error: "Source reference prefix is reserved for stock transfers" });
+      return;
+    }
+
     try {
       const item = await database.item.findUnique({
         where: { companyId_id: { companyId, id: itemId } },

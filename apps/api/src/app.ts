@@ -6,6 +6,7 @@ import { createStockMovementRouter } from "./routes/stockMovements.js";
 import purchaseOrdersRouter from "./routes/purchaseOrders.js";
 import receivingRouter from "./routes/receiving.js";
 import { resolveDevelopmentActor } from "./middleware/actorAuthorization.js";
+import { createStockTransferRouter } from "./routes/stockTransfers.js";
 
 const app = express();
 
@@ -26,6 +27,9 @@ app.use(
     resolveAuthorizedActorRef: resolveDevelopmentActor
   })
 );
+
+// Stock transfer routes
+app.use(createStockTransferRouter());
 
 // Items API authorization
 app.use("/api/v1/items", async (request, response, next) => {
