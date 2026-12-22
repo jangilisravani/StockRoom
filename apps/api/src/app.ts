@@ -1,42 +1,79 @@
 
 import express from "express";
 import { prisma } from "@stockroom/database";
+
 import { createStockMovementRouter } from "./routes/stockMovements.js";
+import purchaseOrdersRouter from "./routes/purchaseOrders.js";
+import receivingRouter from "./routes/receiving.js";
+import { resolveDevelopmentActor } from "./middleware/actorAuthorization.js";
 import { createStockTransferRouter } from "./routes/stockTransfers.js";
 
 const app = express();
 
 app.use(express.json());
 
+// Health check
 app.get("/api/v1/health", (_request, response) => {
   response.status(200).json({ status: "ok" });
 });
 
-app.use(createStockMovementRouter());
+// Purchase order and receiving routes
+app.use(purchaseOrdersRouter);
+app.use(receivingRouter);
+
+// Stock movement routes
+app.use(
+  createStockMovementRouter({
+    resolveAuthorizedActorRef: resolveDevelopmentActor
+  })
+);
+
+// Stock transfer routes
 app.use(createStockTransferRouter());
 
-// Require a company ID and ensure the company exists
+// Items API authorization
 app.use("/api/v1/items", async (request, response, next) => {
   const companyId = request.header("x-company-id");
 
   if (!companyId) {
-    response.status(400).json({ error: "Company ID is required" });
+    response.status(400).json({
+      error: "Company ID is required"
+    });
     return;
   }
 
   try {
-    await prisma.company.upsert({
+    const actorRef = await resolveDevelopmentActor(
+      request,
+      companyId
+    );
+
+    if (!actorRef) {
+      response.status(403).json({
+        error: "Actor is not authorized for this company"
+      });
+      return;
+    }
+
+    const company = await prisma.company.findUnique({
       where: { id: companyId },
-      update: {},
-      create: {
-        id: companyId,
-        name: "Demo Company"
-      }
+      select: { id: true }
     });
 
+    if (!company) {
+      response.status(404).json({
+        error: "Company not found"
+      });
+      return;
+    }
+
     next();
-  } catch {
-    response.status(500).json({ error: "Could not verify company" });
+  } catch (error) {
+    console.error("Items authorization error:", error);
+
+    response.status(500).json({
+      error: "Could not verify authorization"
+    });
   }
 });
 
@@ -63,8 +100,11 @@ app.get("/api/v1/items", async (request, response) => {
     });
 
     response.json(items);
-  } catch {
-    response.status(500).json({ error: "Could not retrieve items" });
+  } catch (error) {
+    console.error("Retrieve items error:", error);
+    response.status(500).json({
+      error: "Could not retrieve items"
+    });
   }
 });
 
@@ -85,7 +125,9 @@ app.post("/api/v1/items", async (request, response) => {
     } = request.body;
 
     if (typeof itemName !== "string" || !itemName.trim()) {
-      response.status(400).json({ error: "Item name is required" });
+      response.status(400).json({
+        error: "Item name is required"
+      });
       return;
     }
 
@@ -104,7 +146,8 @@ app.post("/api/v1/items", async (request, response) => {
     });
 
     response.status(201).json(item);
-  } catch {
+  } catch (error) {
+    console.error("Create item error:", error);
     response.status(500).json({
       error: "Could not create item. Check for duplicate barcode."
     });
@@ -150,8 +193,11 @@ app.patch("/api/v1/items/:id", async (request, response) => {
     }
 
     response.json({ message: "Item updated successfully" });
-  } catch {
-    response.status(500).json({ error: "Could not update item" });
+  } catch (error) {
+    console.error("Update item error:", error);
+    response.status(500).json({
+      error: "Could not update item"
+    });
   }
 });
 
@@ -174,7 +220,8 @@ app.patch("/api/v1/items/:id/discontinue", async (request, response) => {
     }
 
     response.json({ message: "Item discontinued successfully" });
-  } catch {
+  } catch (error) {
+    console.error("Discontinue item error:", error);
     response.status(500).json({
       error: "Could not discontinue item"
     });

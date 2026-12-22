@@ -7,6 +7,8 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// ================= COMPANY =================
+
 model Company {
   id             String          @id @default(uuid())
   name           String
@@ -15,8 +17,12 @@ model Company {
   staffRoles     StaffRole[]
   itemVariants   ItemVariant[]
   stockMovements StockMovement[]
+  suppliers      Supplier[]
+  purchaseOrders PurchaseOrder[]
   stockTransfers StockTransfer[]
 }
+
+// ================= ITEM =================
 
 model Item {
   id           String  @id @default(uuid())
@@ -39,12 +45,16 @@ model Item {
   stockMovements StockMovement[]
   transferLines  StockTransferLine[]
 
+  purchaseOrderItems PurchaseOrderItem[]
+
   @@unique([companyId, barcode])
   @@unique([companyId, id])
   @@index([companyId, itemName])
   @@index([companyId, genericName])
   @@map("items")
 }
+
+// ================= SITE =================
 
 model Site {
   id        String     @id @default(uuid())
@@ -53,6 +63,8 @@ model Site {
   company   Company    @relation(fields: [companyId], references: [id])
   locations Location[]
 }
+
+// ================= LOCATION =================
 
 model Location {
   id             String          @id @default(uuid())
@@ -66,6 +78,8 @@ model Location {
   @@index([siteId])
 }
 
+// ================= STAFF ROLE =================
+
 model StaffRole {
   id        String  @id @default(uuid())
   name      String
@@ -74,6 +88,8 @@ model StaffRole {
 
   @@unique([companyId, name])
 }
+
+// ================= ITEM VARIANT =================
 
 model ItemVariant {
   id        String @id @default(uuid())
@@ -87,6 +103,8 @@ model ItemVariant {
   @@unique([companyId, itemCode])
   @@index([itemId])
 }
+
+// ================= STOCK MOVEMENT =================
 
 enum StockMovementType {
   OPENING_STOCK
@@ -120,11 +138,81 @@ model StockMovement {
   @@map("stock_movements")
 }
 
+// ================= SUPPLIER =================
+
+model Supplier {
+  id        String   @id @default(uuid())
+  companyId String
+  name      String
+  email     String?
+  phone     String?
+  address   String?
+  createdAt DateTime @default(now())
+
+  company        Company         @relation(fields: [companyId], references: [id])
+  purchaseOrders PurchaseOrder[]
+
+  @@unique([companyId, id])
+  @@index([companyId, name])
+}
+
+// ================= PURCHASE ORDER STATUS =================
+
+enum PurchaseOrderStatus {
+  DRAFT
+  OPEN
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
+// ================= PURCHASE ORDER =================
+
+model PurchaseOrder {
+  id          String              @id @default(uuid())
+  companyId   String
+  supplierId  String
+  orderNumber String
+  status      PurchaseOrderStatus @default(OPEN)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  company  Company  @relation(fields: [companyId], references: [id])
+  supplier Supplier @relation(fields: [companyId, supplierId], references: [companyId, id])
+
+  items PurchaseOrderItem[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, orderNumber])
+  @@index([companyId, status])
+}
+
+// ================= PURCHASE ORDER ITEM =================
+
+model PurchaseOrderItem {
+  id               String  @id @default(uuid())
+  companyId        String
+  purchaseOrderId  String
+  itemId           String
+  orderedQuantity  Decimal @db.Decimal(18, 3)
+  receivedQuantity Decimal @default(0) @db.Decimal(18, 3)
+
+  purchaseOrder PurchaseOrder @relation(fields: [companyId, purchaseOrderId], references: [companyId, id])
+  item          Item          @relation(fields: [companyId, itemId], references: [companyId, id])
+
+  @@unique([purchaseOrderId, itemId])
+  @@index([itemId])
+}
+
+// ================= STOCK TRANSFER STATUS =================
+
 enum StockTransferStatus {
   DRAFT
   DISPATCHED
   RECEIVED
 }
+
+// ================= STOCK TRANSFER =================
 
 model StockTransfer {
   id                    String              @id @default(uuid())
