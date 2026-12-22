@@ -79,7 +79,114 @@ the Prisma schema and does not apply custom migration SQL.
 | `npm run db:migrate` | Apply checked-in Prisma migrations, including custom SQL constraints and triggers |
 | `npm run db:push` | Synchronize the Prisma schema with the local database |
 | `npm run db:studio` | Open Prisma Studio |
+| `npm run test:stock-transfers --workspace @stockroom/api` | Run isolated transfer workflow integration tests |
 | `docker compose down` | Stop the local PostgreSQL and Redis services |
+
+## Stock transfers
+
+Transfers use a draft → dispatched → received workflow. Requests require
+`x-company-id` and an authenticated company-aware actor resolver; the API
+currently fails closed when that resolver is not configured. Do not send actor
+or company identity in the request body.
+
+Database triggers keep transfer lines editable only while their parent is a
+draft, reject truncating transfer lines, validate location ownership when a
+transfer is written, and prevent site or location reassignment that would
+invalidate existing transfers. Ownership-changing statements are serialized
+through a database guard row. New transfers must be drafts; dispatch requires
+at least one line, and receipt timestamps cannot precede dispatch timestamps.
+Deferred database checks verify the matching ledger movement for every line
+before a status transition can commit, so the API can write status and ledger
+entries in one transaction. Use the API for authorization and actor
+attribution; database triggers validate integrity, not user identity.
+
+Create a draft transfer with one or more lines:
+
+```http
+POST /api/v1/stock-transfers
+x-company-id: <authorized-company-id>
+Content-Type: application/json
+```
+
+```json
+{
+  "sourceLocationId": "<source-location-id>",
+  "destinationLocationId": "<destination-location-id>",
+  "lines": [
+    {
+      "itemId": "<item-id>",
+      "quantity": "12.000",
+      "batchNumber": "LOT-123",
+      "expiryDate": "2027-12-31",
+      "unitCost": "2.5000"
+    }
+  ]
+}
+```
+
+Dispatch the created transfer to deduct source stock and make its lines visible
+in transit:
+
+```http
+POST /api/v1/stock-transfers/<transfer-id>/dispatch
+x-company-id: <authorized-company-id>
+```
+
+Receive it to add stock at the destination:
+
+```http
+POST /api/v1/stock-transfers/<transfer-id>/receive
+x-company-id: <authorized-company-id>
+```
+
+List dispatched, not-yet-received lines (supports `itemId`, `limit` and
+`cursor` query parameters):
+
+```http
+GET /api/v1/stock-transfers/in-transit?itemId=<item-id>
+x-company-id: <authorized-company-id>
+```
+
+Dispatch and receive return the updated transfer, including its status and
+lines. The in-transit response contains `items` with line quantities and
+transfer source/destination locations, plus `nextCursor`. Duplicate or invalid
+state transitions and insufficient stock return `409 Conflict`; company-owned
+resource validation errors return `404`.
+
+Example dispatch response:
+
+```json
+{
+  "id": "<transfer-id>",
+  "status": "DISPATCHED",
+  "sourceLocationId": "<source-location-id>",
+  "destinationLocationId": "<destination-location-id>",
+  "dispatchedByRef": "<authenticated-actor-reference>",
+  "dispatchedAt": "<database timestamp>",
+  "lines": [
+    { "itemId": "<item-id>", "quantity": "12", "batchNumber": "LOT-123" }
+  ]
+}
+```
+
+An in-transit result includes the dispatched line and its route:
+
+```json
+{
+  "items": [
+    {
+      "itemId": "<item-id>",
+      "quantity": "12",
+      "transfer": {
+        "id": "<transfer-id>",
+        "sourceLocationId": "<source-location-id>",
+        "destinationLocationId": "<destination-location-id>"
+      }
+    }
+  ],
+  "nextCursor": null
+}
+```
 
 ## Repository layout
 

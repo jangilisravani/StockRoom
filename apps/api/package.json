@@ -9,7 +9,9 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "pretest:stock-movements": "npm run build --workspace @stockroom/database",
-    "test:stock-movements": "tsx --test test-stock-movements.ts"
+    "test:stock-movements": "tsx --test test-stock-movements.ts",
+    "pretest:stock-transfers": "npm run build --workspace @stockroom/database",
+    "test:stock-transfers": "tsx --test test-stock-movements.ts"
   },
   "dependencies": {
     "@stockroom/database": "*",

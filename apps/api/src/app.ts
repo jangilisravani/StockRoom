@@ -2,6 +2,7 @@
 import express from "express";
 import { prisma } from "@stockroom/database";
 import { createStockMovementRouter } from "./routes/stockMovements.js";
+import { createStockTransferRouter } from "./routes/stockTransfers.js";
 
 const app = express();
 
@@ -12,6 +13,7 @@ app.get("/api/v1/health", (_request, response) => {
 });
 
 app.use(createStockMovementRouter());
+app.use(createStockTransferRouter());
 
 // Require a company ID and ensure the company exists
 app.use("/api/v1/items", async (request, response, next) => {
