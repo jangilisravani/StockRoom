@@ -17,7 +17,6 @@ model Company {
   staffRoles     StaffRole[]
   itemVariants   ItemVariant[]
   stockMovements StockMovement[]
-  stockMovements StockMovement[]
   suppliers      Supplier[]
   purchaseOrders PurchaseOrder[]
   stockTransfers StockTransfer[]
