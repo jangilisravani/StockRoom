@@ -464,6 +464,44 @@ test("movement creation updates on-hand totals and exposes no mutation routes", 
             }
           );
           assert.equal(deleteResponse.status, 404);
+          await transaction.stockMovement.create({
+  data: {
+    companyId: foreignFixture.company.id,
+    itemId: foreignFixture.item.id,
+    locationId: foreignFixture.location.id,
+    movementType: "OPENING_STOCK",
+    signedQuantity: "3.000",
+    actorRef: "test-auth:foreign-ledger-user"
+  }
+});
+
+const foreignAuthenticated = await listen(
+  createTestApp(
+    createStockMovementRouter({
+      database: transaction,
+      resolveAuthorizedActorRef: (_request, companyId) =>
+        companyId === foreignFixture.company.id
+          ? "test-auth:foreign-ledger-user"
+          : null
+    })
+  )
+);
+
+try {
+  const ownStock = await fetch(
+    `${foreignAuthenticated.baseUrl}/api/v1/stock-on-hand?itemId=${foreignFixture.item.id}&locationId=${foreignFixture.location.id}`,
+    { headers: { "x-company-id": foreignFixture.company.id } }
+  );
+  assert.equal(ownStock.status, 200);
+
+  const otherCompanyStock = await fetch(
+    `${foreignAuthenticated.baseUrl}/api/v1/stock-on-hand?itemId=${fixture.item.id}&locationId=${fixture.location.id}`,
+    { headers: { "x-company-id": fixture.company.id } }
+  );
+  assert.equal(otherCompanyStock.status, 403);
+} finally {
+  await close(foreignAuthenticated.server);
+}
         } finally {
           await close(authenticated.server);
         }
