@@ -7,17 +7,25 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// ================= COMPANY =================
+
 model Company {
-  id           String        @id @default(uuid())
-  name         String
-  items        Item[]
-  sites        Site[]
-  staffRoles   StaffRole[]
-  itemVariants ItemVariant[]
+  id             String          @id @default(uuid())
+  name           String
+  items          Item[]
+  sites          Site[]
+  staffRoles     StaffRole[]
+  itemVariants   ItemVariant[]
+  stockMovements StockMovement[]
+  suppliers      Supplier[]
+  purchaseOrders PurchaseOrder[]
+  stockTransfers StockTransfer[]
 }
 
+// ================= ITEM =================
+
 model Item {
-  id           String        @id @default(uuid())
+  id           String  @id @default(uuid())
   companyId    String
   itemName     String
   genericName  String?
@@ -27,19 +35,26 @@ model Item {
   pack         String?
   hsnCode      String?
   barcode      String?
-  isActive     Boolean       @default(true)
+  isActive     Boolean @default(true)
 
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  company      Company       @relation(fields: [companyId], references: [id])
-  variants     ItemVariant[]
+  company        Company             @relation(fields: [companyId], references: [id])
+  variants       ItemVariant[]
+  stockMovements StockMovement[]
+  transferLines  StockTransferLine[]
+
+  purchaseOrderItems PurchaseOrderItem[]
 
   @@unique([companyId, barcode])
+  @@unique([companyId, id])
   @@index([companyId, itemName])
   @@index([companyId, genericName])
   @@map("items")
 }
+
+// ================= SITE =================
 
 model Site {
   id        String     @id @default(uuid())
@@ -49,12 +64,21 @@ model Site {
   locations Location[]
 }
 
+// ================= LOCATION =================
+
 model Location {
-  id     String @id @default(uuid())
-  name   String
-  siteId String
-  site   Site   @relation(fields: [siteId], references: [id])
+  id             String          @id @default(uuid())
+  name           String
+  siteId         String
+  site           Site            @relation(fields: [siteId], references: [id])
+  stockMovements StockMovement[]
+  transfersFrom  StockTransfer[] @relation("TransferSourceLocation")
+  transfersTo    StockTransfer[] @relation("TransferDestinationLocation")
+
+  @@index([siteId])
 }
+
+// ================= STAFF ROLE =================
 
 model StaffRole {
   id        String  @id @default(uuid())
@@ -65,15 +89,168 @@ model StaffRole {
   @@unique([companyId, name])
 }
 
+// ================= ITEM VARIANT =================
+
 model ItemVariant {
-  id        String  @id @default(uuid())
+  id        String @id @default(uuid())
   companyId String
   itemId    String
   itemCode  String
 
-  company   Company @relation(fields: [companyId], references: [id])
-  item      Item    @relation(fields: [itemId], references: [id])
+  company Company @relation(fields: [companyId], references: [id])
+  item    Item    @relation(fields: [companyId, itemId], references: [companyId, id])
 
   @@unique([companyId, itemCode])
   @@index([itemId])
+}
+
+// ================= STOCK MOVEMENT =================
+
+enum StockMovementType {
+  OPENING_STOCK
+  RECEIPT
+  ISSUE
+  TRANSFER_IN
+  TRANSFER_OUT
+  ADJUSTMENT
+}
+
+model StockMovement {
+  id             String            @id @default(uuid())
+  companyId      String
+  itemId         String
+  locationId     String
+  movementType   StockMovementType
+  signedQuantity Decimal           @db.Decimal(18, 3)
+  actorRef       String
+  createdAt      DateTime          @default(now())
+  batchNumber    String?
+  expiryDate     DateTime?         @db.Date
+  unitCost       Decimal?          @db.Decimal(18, 4)
+  sourceRef      String?
+
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  item     Item     @relation(fields: [companyId, itemId], references: [companyId, id], onDelete: Restrict)
+  location Location @relation(fields: [locationId], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, sourceRef])
+  @@index([companyId, itemId, locationId, createdAt])
+  @@map("stock_movements")
+}
+
+// ================= SUPPLIER =================
+
+model Supplier {
+  id        String   @id @default(uuid())
+  companyId String
+  name      String
+  email     String?
+  phone     String?
+  address   String?
+  createdAt DateTime @default(now())
+
+  company        Company         @relation(fields: [companyId], references: [id])
+  purchaseOrders PurchaseOrder[]
+
+  @@unique([companyId, id])
+  @@index([companyId, name])
+}
+
+// ================= PURCHASE ORDER STATUS =================
+
+enum PurchaseOrderStatus {
+  DRAFT
+  OPEN
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
+// ================= PURCHASE ORDER =================
+
+model PurchaseOrder {
+  id          String              @id @default(uuid())
+  companyId   String
+  supplierId  String
+  orderNumber String
+  status      PurchaseOrderStatus @default(OPEN)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  company  Company  @relation(fields: [companyId], references: [id])
+  supplier Supplier @relation(fields: [companyId, supplierId], references: [companyId, id])
+
+  items PurchaseOrderItem[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, orderNumber])
+  @@index([companyId, status])
+}
+
+// ================= PURCHASE ORDER ITEM =================
+
+model PurchaseOrderItem {
+  id               String  @id @default(uuid())
+  companyId        String
+  purchaseOrderId  String
+  itemId           String
+  orderedQuantity  Decimal @db.Decimal(18, 3)
+  receivedQuantity Decimal @default(0) @db.Decimal(18, 3)
+
+  purchaseOrder PurchaseOrder @relation(fields: [companyId, purchaseOrderId], references: [companyId, id])
+  item          Item          @relation(fields: [companyId, itemId], references: [companyId, id])
+
+  @@unique([purchaseOrderId, itemId])
+  @@index([itemId])
+}
+
+// ================= STOCK TRANSFER STATUS =================
+
+enum StockTransferStatus {
+  DRAFT
+  DISPATCHED
+  RECEIVED
+}
+
+// ================= STOCK TRANSFER =================
+
+model StockTransfer {
+  id                    String              @id @default(uuid())
+  companyId             String
+  sourceLocationId      String
+  destinationLocationId String
+  status                StockTransferStatus @default(DRAFT)
+  createdByRef          String
+  dispatchedByRef       String?
+  receivedByRef         String?
+  createdAt             DateTime            @default(now())
+  dispatchedAt          DateTime?
+  receivedAt            DateTime?
+
+  company             Company             @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  sourceLocation      Location            @relation("TransferSourceLocation", fields: [sourceLocationId], references: [id], onDelete: Restrict)
+  destinationLocation Location            @relation("TransferDestinationLocation", fields: [destinationLocationId], references: [id], onDelete: Restrict)
+  lines               StockTransferLine[]
+
+  @@unique([companyId, id])
+  @@index([companyId, status, dispatchedAt])
+  @@map("stock_transfers")
+}
+
+model StockTransferLine {
+  id          String    @id @default(uuid())
+  companyId   String
+  transferId  String
+  itemId      String
+  quantity    Decimal   @db.Decimal(18, 3)
+  batchNumber String?
+  expiryDate  DateTime? @db.Date
+  unitCost    Decimal?  @db.Decimal(18, 4)
+
+  transfer StockTransfer @relation(fields: [companyId, transferId], references: [companyId, id], onDelete: Restrict)
+  item     Item          @relation(fields: [companyId, itemId], references: [companyId, id], onDelete: Restrict)
+
+  @@index([companyId, transferId])
+  @@index([companyId, itemId])
+  @@map("stock_transfer_lines")
 }
