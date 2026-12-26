@@ -3,6 +3,7 @@ import express from "express";
 import { prisma } from "@stockroom/database";
 
 import { createStockMovementRouter } from "./routes/stockMovements.js";
+import { createStockCountRouter } from "./routes/stockcounts.js";
 import purchaseOrdersRouter from "./routes/purchaseOrders.js";
 import receivingRouter from "./routes/receiving.js";
 import { resolveDevelopmentActor } from "./middleware/actorAuthorization.js";
@@ -22,8 +23,24 @@ app.use(purchaseOrdersRouter);
 app.use(receivingRouter);
 
 // Stock movement routes
+// Stock movement routes
 app.use(
   createStockMovementRouter({
+    resolveAuthorizedActorRef: resolveDevelopmentActor
+  })
+);
+
+// Stock count routes
+// Stock movement routes
+app.use(
+  createStockMovementRouter({
+    resolveAuthorizedActorRef: resolveDevelopmentActor
+  })
+);
+
+// Stock count routes
+app.use(
+  createStockCountRouter({
     resolveAuthorizedActorRef: resolveDevelopmentActor
   })
 );
