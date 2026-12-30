@@ -1,4 +1,3 @@
-
 import express from "express";
 import { prisma } from "@stockroom/database";
 
@@ -6,6 +5,7 @@ import { createStockMovementRouter } from "./routes/stockMovements.js";
 import purchaseOrdersRouter from "./routes/purchaseOrders.js";
 import receivingRouter from "./routes/receiving.js";
 import { resolveDevelopmentActor } from "./middleware/actorAuthorization.js";
+import { publishStockUpdate } from "./socket.js";
 import { createStockTransferRouter } from "./routes/stockTransfers.js";
 
 const app = express();
@@ -21,10 +21,13 @@ app.get("/api/v1/health", (_request, response) => {
 app.use(purchaseOrdersRouter);
 app.use(receivingRouter);
 
-// Stock movement routes
+// Stock movement routes with live Socket.io updates
 app.use(
   createStockMovementRouter({
-    resolveAuthorizedActorRef: resolveDevelopmentActor
+    resolveAuthorizedActorRef: resolveDevelopmentActor,
+    emitStockUpdate: ({ companyId, itemId, locationId }) => {
+      publishStockUpdate(companyId, itemId, locationId);
+    }
   })
 );
 
@@ -43,10 +46,7 @@ app.use("/api/v1/items", async (request, response, next) => {
   }
 
   try {
-    const actorRef = await resolveDevelopmentActor(
-      request,
-      companyId
-    );
+    const actorRef = await resolveDevelopmentActor(request, companyId);
 
     if (!actorRef) {
       response.status(403).json({

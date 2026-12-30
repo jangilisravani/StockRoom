@@ -1,8 +1,17 @@
-
 import { useEffect, useState } from "react";
+import { io } from "socket.io-client";
 
 const API_URL = "/api/v1/items";
-const COMPANY_ID = "demo-company";
+const SOCKET_URL = "http://localhost:3000";
+
+// Greenkettle Pharmacy Group seeded company
+const COMPANY_ID = "3923aa28-e669-471e-b8e6-4b384f6146df";
+
+const headers = {
+  "Content-Type": "application/json",
+  "x-company-id": COMPANY_ID,
+  "x-actor-ref": "stockroom-local-test-actor"
+};
 
 type Item = {
   id: string;
@@ -17,6 +26,13 @@ type Item = {
   isActive: boolean;
 };
 
+type StockUpdateEvent = {
+  companyId: string;
+  itemId: string;
+  locationId: string;
+  updatedAt: string;
+};
+
 const emptyForm = {
   itemName: "",
   genericName: "",
@@ -28,18 +44,29 @@ const emptyForm = {
   barcode: ""
 };
 
+async function fetchStock(itemId: string): Promise<string> {
+  const response = await fetch(
+    `/api/v1/stock-on-hand?itemId=${encodeURIComponent(itemId)}`,
+    { headers }
+  );
+
+  if (!response.ok) {
+    throw new Error("Could not load stock quantity.");
+  }
+
+  const data = await response.json();
+  return data.onHand ?? "0.000";
+}
+
 function App() {
   const [items, setItems] = useState<Item[]>([]);
+  const [stockByItem, setStockByItem] = useState<Record<string, string>>({});
   const [form, setForm] = useState(emptyForm);
   const [search, setSearch] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-
-  const headers = {
-    "Content-Type": "application/json",
-    "x-company-id": COMPANY_ID
-  };
+  const [socketStatus, setSocketStatus] = useState("Connecting...");
 
   async function loadItems(searchTerm = search) {
     setLoading(true);
@@ -52,11 +79,24 @@ function App() {
       );
 
       if (!response.ok) {
-        throw new Error("Could not load items. Check that the API is running.");
+        throw new Error("Could not load items. Check company authorization.");
       }
 
-      const data = await response.json();
+      const data: Item[] = await response.json();
       setItems(data);
+
+      const stockResults = await Promise.all(
+        data.map(async item => {
+          try {
+            const quantity = await fetchStock(item.id);
+            return [item.id, quantity] as const;
+          } catch {
+            return [item.id, "—"] as const;
+          }
+        })
+      );
+
+      setStockByItem(Object.fromEntries(stockResults));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
@@ -64,8 +104,53 @@ function App() {
     }
   }
 
+  // Initial item loading
   useEffect(() => {
     loadItems("");
+  }, []);
+
+  // Socket.io live stock updates
+  useEffect(() => {
+    const socket = io(SOCKET_URL, {
+      auth: {
+        companyId: COMPANY_ID,
+        actorRef: "stockroom-local-test-actor"
+      }
+    });
+
+    socket.on("connect", () => {
+      setSocketStatus("Live updates connected");
+    });
+
+    socket.on("disconnect", () => {
+      setSocketStatus("Live updates disconnected");
+    });
+
+    socket.on("connect_error", error => {
+      console.error("Socket connection error:", error.message);
+      setSocketStatus("Live updates unavailable");
+    });
+
+    socket.on("stock:updated", async (event: StockUpdateEvent) => {
+      if (event.companyId !== COMPANY_ID) {
+        return;
+      }
+
+      try {
+        const quantity = await fetchStock(event.itemId);
+
+        setStockByItem(previous => ({
+          ...previous,
+          [event.itemId]: quantity
+        }));
+      } catch (err) {
+        console.error("Could not refresh stock:", err);
+      }
+    });
+
+    return () => {
+      socket.disconnect();
+    };
   }, []);
 
   function updateField(field: keyof typeof emptyForm, value: string) {
@@ -142,6 +227,10 @@ function App() {
         <p style={{ color: "#16845b", fontWeight: "bold" }}>STOCKROOM</p>
         <h1>Item Management</h1>
         <p>Manage pharmacy items, pack sizes and product information.</p>
+
+        <p style={{ color: socketStatus === "Live updates connected" ? "#16845b" : "#c07820", fontSize: 14 }}>
+          ● {socketStatus}
+        </p>
       </header>
 
       <section style={{ background: "#f5f8f7", padding: 20, borderRadius: 12, marginBottom: 28 }}>
@@ -207,6 +296,7 @@ function App() {
             placeholder="Search name, generic name or barcode..."
             style={{ flex: 1, minWidth: 0, padding: 12, border: "1px solid #cbd5d1", borderRadius: 7 }}
           />
+
           <button onClick={() => loadItems(search)} style={{ padding: "12px 18px", background: "#243047", color: "white", border: 0, borderRadius: 7 }}>
             Search
           </button>
@@ -227,11 +317,13 @@ function App() {
                 <th style={{ padding: 12 }}>Generic name</th>
                 <th style={{ padding: 12 }}>Manufacturer</th>
                 <th style={{ padding: 12 }}>Pack</th>
+                <th style={{ padding: 12 }}>Stock on hand</th>
                 <th style={{ padding: 12 }}>Barcode</th>
                 <th style={{ padding: 12 }}>Status</th>
                 <th style={{ padding: 12 }}>Actions</th>
               </tr>
             </thead>
+
             <tbody>
               {items.map(item => (
                 <tr key={item.id} style={{ borderBottom: "1px solid #e1e7e3" }}>
@@ -239,6 +331,9 @@ function App() {
                   <td style={{ padding: 12 }}>{item.genericName || "-"}</td>
                   <td style={{ padding: 12 }}>{item.manufacturer || "-"}</td>
                   <td style={{ padding: 12 }}>{item.pack || "-"}</td>
+                  <td style={{ padding: 12, fontWeight: "bold", color: "#16845b" }}>
+                    {stockByItem[item.id] ?? "Loading..."}
+                  </td>
                   <td style={{ padding: 12 }}>{item.barcode || "-"}</td>
                   <td style={{ padding: 12 }}>
                     {item.isActive ? "Active" : "Discontinued"}
@@ -264,4 +359,3 @@ function App() {
 }
 
 export default App;
-
