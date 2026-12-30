@@ -1,112 +1,220 @@
-# StockRoom
+# StockRoom – Pharmacy Inventory Management System
 
-StockRoom project
+StockRoom is a pharmacy inventory management application developed for Greenkettle Pharmacy Group by Team 7 as part of the LogicVeda Web Development Internship.
 
-## Project overview
+The application is designed to manage inventory across multiple pharmacy stores and warehouse locations. It supports item management, purchase order receiving, stock transfers, stock counts, inventory movement tracking, medicine expiry checking and real-time stock updates.
 
-StockRoom is being scaffolded as a monorepo with a React frontend, an Express
-API, PostgreSQL through Prisma, and Redis/BullMQ background-job infrastructure.
-The application features and job processors are not implemented yet.
+## Project Overview
 
-## Requirements
+StockRoom provides a centralized approach to pharmacy inventory management.
 
-- Node.js 22.x (the root package requires `>=22 <23`) and npm
-- Docker Desktop or Docker Engine with the Compose plugin
+The system uses company-based data organization to manage sites, locations, items and inventory-related operations. It aims to improve stock visibility, inventory tracking and coordination between multiple locations.
 
-## Local setup
+## Features and Modules
 
-1. Copy `.env.example` to `.env`:
+### 1. Organization and Database Management
+- Company and site management.
+- Multiple inventory locations.
+- Staff roles and company-related data structures.
+- Item variants and company-specific item codes.
+- Company-level data integrity and validation.
 
-   ```powershell
-   Copy-Item .env.example .env
-   ```
+### 2. Item Management
+- Item and medicine information management.
+- Item details including name, generic name, manufacturer, form, strength, pack, HSN code and barcode.
+- Item creation, editing and search functionality.
+- Company-aware item operations.
 
-   On macOS or Linux, use `cp .env.example .env`.
-2. Install dependencies:
+### 3. Purchase Orders and Receiving
+- Purchase order-related receiving operations.
+- Receive inventory against purchase orders.
+- Support for partial receipts.
+- Validation of received quantities against ordered quantities.
+- Prevention of over-receiving beyond permitted quantities.
 
-   ```sh
-   npm install
-   ```
+### 4. Stock Transfers
+- Transfer inventory between locations.
+- Two-step dispatch and receive workflow.
+- Draft, dispatched and received transfer statuses.
+- Stock availability validation.
+- Tracking of dispatched stock in transit.
+- Stock movement recording.
 
-3. Start PostgreSQL and Redis:
+### 5. Stock Counts
+- Stock count workflow.
+- Physical inventory count recording.
+- Stock count approval workflow.
 
-   ```sh
-   docker compose up -d
-   ```
+### 6. Stock Movement Ledger
+- Stock movement API.
+- Recording inventory movement activities.
+- Tracking stock changes associated with inventory operations.
 
-4. Apply the checked-in database migrations (this also generates the Prisma client):
+### 7. Live Stock Updates
+- Socket.IO integration.
+- Real-time stock update communication.
+- Backend and frontend integration for stock notifications.
 
-   ```sh
-   npm run db:migrate
-   ```
+### 8. Medicine Expiry Checking
+- Medicine expiry checking functionality.
+- Expiry-related validation and tests.
+- Support for monitoring medicine expiry information.
 
-5. Start the frontend and API:
+### 9. Client Data Import
+- Excel file reading.
+- Client data validation.
+- BullMQ-based client data import infrastructure.
 
-   ```sh
-   npm run dev
-   ```
+## Technology Stack
 
-The frontend is available at <http://127.0.0.1:5173>. The API listens at
-<http://127.0.0.1:3000>; check its health at
-<http://127.0.0.1:3000/api/v1/health>.
+| Component | Technology |
+|---|---|
+| Frontend | React.js |
+| Frontend tooling | Vite |
+| Backend | Node.js, Express.js |
+| Programming language | TypeScript |
+| Database | PostgreSQL |
+| ORM | Prisma |
+| Real-time communication | Socket.IO |
+| Background job infrastructure | Redis, BullMQ |
+| Excel processing | XLSX |
+| Containerization | Docker Compose |
+| Version control | Git, GitHub |
+| Continuous integration | GitHub Actions |
 
-The Vite development server proxies `/api` requests to the API. PostgreSQL and
-Redis are bound to `127.0.0.1` and use host ports 5432 and 6379 by default.
-Set `PORT` in `.env` to change the API port; Vite reads the same root file and
-updates its API proxy target.
-The API and Prisma commands load the repository-root `.env` by path. They derive
-`DATABASE_URL` and `REDIS_URL` from `POSTGRES_USER`, `POSTGRES_PASSWORD`,
-`POSTGRES_DB`, `POSTGRES_PORT`, and `REDIS_PORT`, so change the port values in
-`.env` to keep the application connections in sync with Docker Compose.
+## Project Architecture
 
-For example, if the default PostgreSQL port is already in use, set
-`POSTGRES_PORT=55432` in `.env`; to change Redis too, set
-`REDIS_PORT=56379`. Then run `docker compose up -d` again. The database and
-Redis ports are only exposed on the local machine. The sample password is a
-local-development placeholder and must not be used as a production credential.
-Use `db:migrate` to install checked-in SQL triggers; `db:push` only synchronizes
-the Prisma schema and does not apply custom migration SQL.
+StockRoom uses a monorepo structure.
 
-## Useful commands
+```text
+StockRoom/
+│
+├── apps/
+│   ├── api/
+│   │   └── Express backend and API routes
+│   │
+│   └── web/
+│       └── React frontend
+│
+├── packages/
+│   └── database/
+│       ├── Prisma schema
+│       ├── Database client
+│       └── Database migrations
+│
+├── docker-compose.yml
+├── package.json
+├── package-lock.json
+├── README.md
+└── .env.example
+```
+
+### Application Flow
+
+1. Users interact with the React frontend.
+2. The frontend communicates with the Express backend.
+3. The backend processes API requests and inventory operations.
+4. Prisma manages database access.
+5. PostgreSQL stores application and inventory data.
+6. Socket.IO supports real-time communication.
+7. Redis and BullMQ provide background-job infrastructure.
+
+## Installation and Local Setup
+
+### Prerequisites
+
+- Node.js 22.x
+- npm
+- Docker Desktop or Docker Engine with Docker Compose
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/jangilisravani/StockRoom.git
+cd StockRoom
+```
+
+### 2. Configure environment variables
+
+For Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+For macOS or Linux:
+
+```bash
+cp .env.example .env
+```
+
+Configure the local environment values in `.env`.
+
+### 3. Install dependencies
+
+```bash
+npm install
+```
+
+### 4. Start PostgreSQL and Redis
+
+```bash
+docker compose up -d
+```
+
+### 5. Apply database migrations
+
+```bash
+npm run db:migrate
+```
+
+### 6. Start the application
+
+```bash
+npm run dev
+```
+
+### Local Development URLs
+
+| Service | URL |
+|---|---|
+| Frontend | http://127.0.0.1:5173 |
+| Backend API | http://127.0.0.1:3000 |
+| API Health Check | http://127.0.0.1:3000/api/v1/health |
+
+The Vite development server proxies `/api` requests to the backend API.
+
+## Useful Development Commands
 
 | Command | Description |
-| --- | --- |
-| `npm run dev` | Run the web app and API in development mode |
-| `npm run build` | Build the database package, API, and web app |
-| `npm run typecheck` | Generate the Prisma client and type-check all workspaces |
-| `npm run lint` | Lint the workspace source |
-| `npm run db:generate` | Generate the Prisma client |
-| `npm run db:migrate` | Apply checked-in Prisma migrations, including custom SQL constraints and triggers |
-| `npm run db:push` | Synchronize the Prisma schema with the local database |
+|---|---|
+| `npm run dev` | Run frontend and backend |
+| `npm run build` | Build all workspaces |
+| `npm run typecheck` | Type-check project workspaces |
+| `npm run lint` | Run lint checks |
+| `npm run db:generate` | Generate Prisma client |
+| `npm run db:migrate` | Apply database migrations |
+| `npm run db:push` | Synchronize Prisma schema |
 | `npm run db:studio` | Open Prisma Studio |
-| `npm run test:stock-transfers --workspace @stockroom/api` | Run isolated transfer workflow integration tests |
-| `docker compose down` | Stop the local PostgreSQL and Redis services |
+| `docker compose down` | Stop local database services |
 
-## Stock transfers
+## Stock Transfer Workflow
 
-Transfers use a draft → dispatched → received workflow. Requests require
-`x-company-id` and an authenticated company-aware actor resolver; the API
-currently fails closed when that resolver is not configured. Do not send actor
-or company identity in the request body.
+Stock transfers follow three stages:
 
-Database triggers keep transfer lines editable only while their parent is a
-draft, reject truncating transfer lines, validate location ownership when a
-transfer is written, and prevent site or location reassignment that would
-invalidate existing transfers. Ownership-changing statements are serialized
-through a database guard row. New transfers must be drafts; dispatch requires
-at least one line, and receipt timestamps cannot precede dispatch timestamps.
-Deferred database checks verify the matching ledger movement for every line
-before a status transition can commit, so the API can write status and ledger
-entries in one transaction. Use the API for authorization and actor
-attribution; database triggers validate integrity, not user identity.
+```text
+DRAFT → DISPATCHED → RECEIVED
+```
 
-Create a draft transfer with one or more lines:
+### Create a Transfer
 
 ```http
 POST /api/v1/stock-transfers
 x-company-id: <authorized-company-id>
 Content-Type: application/json
 ```
+
+Example request:
 
 ```json
 {
@@ -124,83 +232,69 @@ Content-Type: application/json
 }
 ```
 
-Dispatch the created transfer to deduct source stock and make its lines visible
-in transit:
+### Dispatch a Transfer
 
 ```http
 POST /api/v1/stock-transfers/<transfer-id>/dispatch
 x-company-id: <authorized-company-id>
 ```
 
-Receive it to add stock at the destination:
+### Receive a Transfer
 
 ```http
 POST /api/v1/stock-transfers/<transfer-id>/receive
 x-company-id: <authorized-company-id>
 ```
 
-List dispatched, not-yet-received lines (supports `itemId`, `limit` and
-`cursor` query parameters):
+### View In-Transit Stock
 
 ```http
 GET /api/v1/stock-transfers/in-transit?itemId=<item-id>
 x-company-id: <authorized-company-id>
 ```
 
-Dispatch and receive return the updated transfer, including its status and
-lines. The in-transit response contains `items` with line quantities and
-transfer source/destination locations, plus `nextCursor`. Duplicate or invalid
-state transitions and insufficient stock return `409 Conflict`; company-owned
-resource validation errors return `404`.
+The API validates transfer states and stock availability. Database constraints and triggers support data integrity.
 
-Example dispatch response:
+## Team Contributions
 
-```json
-{
-  "id": "<transfer-id>",
-  "status": "DISPATCHED",
-  "sourceLocationId": "<source-location-id>",
-  "destinationLocationId": "<destination-location-id>",
-  "dispatchedByRef": "<authenticated-actor-reference>",
-  "dispatchedAt": "<database timestamp>",
-  "lines": [
-    { "itemId": "<item-id>", "quantity": "12", "batchNumber": "LOT-123" }
-  ]
-}
+StockRoom is a collaborative project developed by four team members.
+
+The following contributions are identified from the repository's Git commit history.
+
+| Team Member | Contributions |
+|---|---|
+| Jangili Sravani | Organization and database schema development, company-wise item integrity, medicine expiry checking and tests, purchase order receiving with partial receipt validation, Socket.IO live stock updates and API improvements. |
+| Dharini | Client Excel reading and row validation, BullMQ client data import, common database seed, stock count and approval workflow, API dependency updates. |
+| Kashish Agarwal | Initial project setup, stock movement ledger API, two-step stock transfer implementation and integration. |
+| Oreva Ogboiti | Item management frontend and API development work, company stock isolation testing and deployment environment configuration. |
+
+All team members contributed to the shared repository through Git commits, branches, pull requests and code integration.
+
+## Development and Validation
+
+The project uses TypeScript, ESLint and workspace build commands for development validation.
+
+Run the following commands to validate the project:
+
+```bash
+npm run lint
+npm run typecheck
+npm run build
 ```
 
-An in-transit result includes the dispatched line and its route:
+## Security and Configuration
 
-```json
-{
-  "items": [
-    {
-      "itemId": "<item-id>",
-      "quantity": "12",
-      "transfer": {
-        "id": "<transfer-id>",
-        "sourceLocationId": "<source-location-id>",
-        "destinationLocationId": "<destination-location-id>"
-      }
-    }
-  ],
-  "nextCursor": null
-}
-```
+- Do not commit actual `.env` files or credentials.
+- Use `.env.example` as a template for local configuration.
+- Company-aware API operations should validate company ownership and actor authorization.
+- Development actor configuration is intended for local development and is not a replacement for production authentication.
+- Production deployment requires appropriate authentication and authorization configuration.
 
-## Repository layout
+## Repository
 
-```text
-apps/
-  api/          Express API
-  web/          React + Vite frontend
-packages/
-  database/     Prisma schema and database client
-```
+GitHub: https://github.com/jangilisravani/StockRoom
 
-The API includes a BullMQ `stockroom` queue for future background jobs. No
-workers or job processors are configured yet.
+---
 
-The `StockRoom Project.docx` file contains client clarification notes. Some
-requirements remain to be confirmed, including the complete Night Store
-response and the Marathi-language response.
+**StockRoom | Team 7**  
+LogicVeda Web Development Internship
