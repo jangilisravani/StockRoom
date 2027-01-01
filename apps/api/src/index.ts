@@ -1,4 +1,3 @@
-
 import "./config.js";
 import app from "./app.js";
 import { createServer } from "node:http";
@@ -11,10 +10,12 @@ const DEVELOPMENT_ACTOR = "stockroom-local-test-actor";
 
 const httpServer = createServer(app);
 
-// Allow both localhost and 127.0.0.1 during local development.
 const allowedOrigins = [
   "http://localhost:5173",
-  "http://127.0.0.1:5173"
+  "http://127.0.0.1:5173",
+  "http://localhost:5174",
+  "http://127.0.0.1:5174",
+  ...(process.env.FRONTEND_URL ? [process.env.FRONTEND_URL] : [])
 ];
 
 export const io = new Server(httpServer, {
@@ -32,13 +33,14 @@ export const io = new Server(httpServer, {
 
 setSocketServer(io);
 
-// Verify company access before allowing a socket connection.
 io.use(async (socket, next) => {
   try {
     const { companyId, actorRef } = socket.handshake.auth;
 
+    const isDemoMode = process.env.STOCKROOM_DEMO_MODE === "true";
+
     if (
-      process.env.NODE_ENV !== "development" ||
+      (process.env.NODE_ENV !== "development" && !isDemoMode) ||
       actorRef !== DEVELOPMENT_ACTOR ||
       typeof companyId !== "string"
     ) {
@@ -62,7 +64,6 @@ io.use(async (socket, next) => {
   }
 });
 
-// Join the authorized company's private room.
 io.on("connection", (socket) => {
   const companyId = socket.data.companyId as string;
 
@@ -76,5 +77,5 @@ io.on("connection", (socket) => {
 });
 
 httpServer.listen(port, "0.0.0.0", () => {
-  console.log(`StockRoom API listening on http://127.0.0.1:${port}`);
+  console.log(`StockRoom API listening on port ${port}`);
 });
