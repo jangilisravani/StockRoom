@@ -20,6 +20,7 @@ model Company {
   suppliers      Supplier[]
   purchaseOrders PurchaseOrder[]
   stockTransfers StockTransfer[]
+  stockCounts    StockCount[]
 }
 
 // ================= ITEM =================
@@ -40,12 +41,13 @@ model Item {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  company        Company             @relation(fields: [companyId], references: [id])
-  variants       ItemVariant[]
-  stockMovements StockMovement[]
-  transferLines  StockTransferLine[]
-
+  company          Company             @relation(fields: [companyId], references: [id])
+  variants         ItemVariant[]
+  stockMovements   StockMovement[]
+  transferLines    StockTransferLine[]
   purchaseOrderItems PurchaseOrderItem[]
+  stockCountLines  StockCountLine[]
+  
 
   @@unique([companyId, barcode])
   @@unique([companyId, id])
@@ -74,6 +76,7 @@ model Location {
   stockMovements StockMovement[]
   transfersFrom  StockTransfer[] @relation("TransferSourceLocation")
   transfersTo    StockTransfer[] @relation("TransferDestinationLocation")
+  stockCounts    StockCount[]
 
   @@index([siteId])
 }
@@ -237,6 +240,8 @@ model StockTransfer {
   @@map("stock_transfers")
 }
 
+// ================= STOCK TRANSFER LINE =================
+
 model StockTransferLine {
   id          String    @id @default(uuid())
   companyId   String
@@ -253,4 +258,59 @@ model StockTransferLine {
   @@index([companyId, transferId])
   @@index([companyId, itemId])
   @@map("stock_transfer_lines")
+}
+
+// ================= STOCK COUNT STATUS =================
+
+enum StockCountStatus {
+  DRAFT
+  COMPLETED
+}
+
+// ================= STOCK COUNT =================
+
+model StockCount {
+  id             String           @id @default(uuid())
+  companyId      String
+  locationId     String
+  status         StockCountStatus @default(DRAFT)
+  createdByRef   String
+  completedByRef String?
+  createdAt      DateTime         @default(now())
+  completedAt    DateTime?
+
+  company  Company  @relation(fields: [companyId], references: [id])
+  location Location @relation(fields: [locationId], references: [id])
+  lines    StockCountLine[]
+
+  @@unique([companyId, id])
+  @@index([companyId, status])
+  @@map("stock_counts")
+}
+
+// ================= STOCK COUNT LINE =================
+
+model StockCountLine {
+  id              String   @id @default(uuid())
+  companyId       String
+  stockCountId    String
+  itemId          String
+  systemQuantity  Decimal  @db.Decimal(18, 3)
+  countedQuantity Decimal? @db.Decimal(18, 3)
+  variance        Decimal? @db.Decimal(18, 3)
+
+  stockCount StockCount @relation(fields: [companyId, stockCountId], references: [companyId, id])
+  item       Item       @relation(fields: [companyId, itemId], references: [companyId, id])
+
+  @@unique([stockCountId, itemId])
+  @@index([companyId, itemId])
+  @@map("stock_count_lines")
+}
+// ================= STOCK TRANSFER OWNERSHIP GUARD =================
+
+model StockTransferOwnershipGuard {
+  id       Int    @id @db.SmallInt
+  revision BigInt @default(0)
+
+  @@map("stock_transfer_ownership_guard")
 }
