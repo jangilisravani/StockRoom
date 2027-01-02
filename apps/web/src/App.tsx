@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { io } from "socket.io-client";
 
-const API_URL = "https://stockroom-v51o.onrender.com/api/v1/items";
+const API_BASE_URL = "https://stockroom-v51o.onrender.com/api/v1";
+const API_URL = `${API_BASE_URL}/items`;
 const SOCKET_URL = "https://stockroom-v51o.onrender.com";
 const COMPANY_ID = "3923aa28-e669-471e-b8e6-4b384f6146df";
 
@@ -86,6 +87,7 @@ type ExpiryBatch = {
   expiryDate: string;
   quantity: number;
 };
+
 type StockCountLine = {
   id: string;
   itemId: string;
@@ -129,7 +131,7 @@ const emptyForm = {
 
 async function fetchStock(itemId: string): Promise<string> {
   const response = await fetch(
-    `/api/v1/stock-on-hand?itemId=${encodeURIComponent(itemId)}`,
+    `${API_BASE_URL}/stock-on-hand?itemId=${encodeURIComponent(itemId)}`,
     { headers },
   );
 
@@ -186,9 +188,11 @@ function App() {
   );
   const [transferItemId, setTransferItemId] = useState("");
   const [transferQuantity, setTransferQuantity] = useState("");
-    // Stock Counts state
+
+  // Stock Counts state
   const [stockCounts, setStockCounts] = useState<StockCount[]>([]);
-  const [activeStockCount, setActiveStockCount] = useState<StockCount | null>(null);
+  const [activeStockCount, setActiveStockCount] =
+    useState<StockCount | null>(null);
   const [stockCountLocationId, setStockCountLocationId] = useState(
     receivingLocations[0].id,
   );
@@ -359,12 +363,16 @@ function App() {
     }
   }
 
+  // Load purchase orders
   async function loadPurchaseOrders() {
     setPoLoading(true);
     setPoError("");
 
     try {
-      const response = await fetch("/api/v1/purchase-orders", { headers });
+      const response = await fetch(
+        `${API_BASE_URL}/purchase-orders`,
+        { headers },
+      );
 
       if (!response.ok) {
         throw new Error("Could not load purchase orders.");
@@ -374,7 +382,9 @@ function App() {
       setPurchaseOrders(data);
     } catch (err) {
       setPoError(
-        err instanceof Error ? err.message : "Could not load purchase orders.",
+        err instanceof Error
+          ? err.message
+          : "Could not load purchase orders.",
       );
     } finally {
       setPoLoading(false);
@@ -388,7 +398,7 @@ function App() {
 
     try {
       const response = await fetch(
-        "/api/v1/stock-transfers/in-transit",
+        `${API_BASE_URL}/stock-transfers/in-transit`,
         { headers },
       );
 
@@ -453,8 +463,8 @@ function App() {
 
   function getLocationName(locationId: string) {
     return (
-      receivingLocations.find((location) => location.id === locationId)?.name ||
-      locationId
+      receivingLocations.find((location) => location.id === locationId)
+        ?.name || locationId
     );
   }
 
@@ -469,8 +479,8 @@ function App() {
 
       while (true) {
         const url = cursor
-          ? `/api/v1/stock-movements?limit=100&cursor=${encodeURIComponent(cursor)}`
-          : "/api/v1/stock-movements?limit=100";
+          ? `${API_BASE_URL}/stock-movements?limit=100&cursor=${encodeURIComponent(cursor)}`
+          : `${API_BASE_URL}/stock-movements?limit=100`;
 
         const response = await fetch(url, { headers });
 
@@ -541,20 +551,26 @@ function App() {
       setExpiryLoading(false);
     }
   }
-    // Load all stock count sessions
+
+  // Load all stock count sessions
   async function loadStockCounts() {
     setStockCountLoading(true);
     setStockCountError("");
 
     try {
-      const response = await fetch("/api/v1/stock-counts", { headers });
+      const response = await fetch(
+        `${API_BASE_URL}/stock-counts`,
+        { headers },
+      );
 
       if (!response.ok) {
         throw new Error("Could not load stock counts.");
       }
 
       const data = await response.json();
-      const records = Array.isArray(data) ? data : data.items || data.stockCounts || [];
+      const records = Array.isArray(data)
+        ? data
+        : data.items || data.stockCounts || [];
 
       setStockCounts(records);
     } catch (err) {
@@ -572,7 +588,10 @@ function App() {
     setStockCountMessage("");
 
     try {
-      const response = await fetch(`/api/v1/stock-counts/${id}`, { headers });
+      const response = await fetch(
+        `${API_BASE_URL}/stock-counts/${id}`,
+        { headers },
+      );
 
       if (!response.ok) {
         throw new Error("Could not load stock count details.");
@@ -603,25 +622,32 @@ function App() {
   }
 
   // Create a new stock count session
-  async function createStockCount(event: React.FormEvent<HTMLFormElement>) {
+  async function createStockCount(
+    event: React.FormEvent<HTMLFormElement>,
+  ) {
     event.preventDefault();
     setStockCountError("");
     setStockCountMessage("");
 
     try {
-      const response = await fetch("/api/v1/stock-counts", {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          locationId: stockCountLocationId,
-        }),
-      });
+      const response = await fetch(
+        `${API_BASE_URL}/stock-counts`,
+        {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            locationId: stockCountLocationId,
+          }),
+        },
+      );
 
       const result = await response.json();
 
       if (!response.ok) {
         throw new Error(
-          result.error || result.message || "Could not create stock count.",
+          result.error ||
+            result.message ||
+            "Could not create stock count.",
         );
       }
 
@@ -658,7 +684,7 @@ function App() {
 
     try {
       const response = await fetch(
-        `/api/v1/stock-counts/${activeStockCount?.id}/lines/${lineId}`,
+        `${API_BASE_URL}/stock-counts/${activeStockCount?.id}/lines/${lineId}`,
         {
           method: "PATCH",
           headers,
@@ -672,7 +698,9 @@ function App() {
 
       if (!response.ok) {
         throw new Error(
-          result.error || result.message || "Could not save counted quantity.",
+          result.error ||
+            result.message ||
+            "Could not save counted quantity.",
         );
       }
 
@@ -701,7 +729,9 @@ function App() {
     );
 
     if (incompleteLines.length > 0) {
-      setStockCountError("Enter and save counted quantities for all items first.");
+      setStockCountError(
+        "Enter and save counted quantities for all items first.",
+      );
       return;
     }
 
@@ -718,7 +748,7 @@ function App() {
 
     try {
       const response = await fetch(
-        `/api/v1/stock-counts/${activeStockCount.id}/complete`,
+        `${API_BASE_URL}/stock-counts/${activeStockCount.id}/complete`,
         {
           method: "POST",
           headers,
@@ -729,11 +759,16 @@ function App() {
 
       if (!response.ok) {
         throw new Error(
-          result.error || result.message || "Could not complete stock count.",
+          result.error ||
+            result.message ||
+            "Could not complete stock count.",
         );
       }
 
-      setStockCountMessage("Stock count completed and adjustments posted.");
+      setStockCountMessage(
+        "Stock count completed and adjustments posted.",
+      );
+
       await loadStockCounts();
       await loadStockCount(activeStockCount.id);
       await loadItems(search);
@@ -747,24 +782,35 @@ function App() {
   }
 
   // Load page-specific information
-  useEffect(() => {
-            if (activePage === "Stock Counts") {
-      void loadStockCounts();
-      setActiveStockCount(null);
-      setStockCountError("");
-      setStockCountMessage("");
-    }
+  // Load page-specific information
+useEffect(() => {
+  if (
+    activePage === "Purchase Orders" ||
+    activePage === "Receiving"
+  ) {
+    void loadPurchaseOrders();
+  }
 
-    if (activePage === "Transfers") {
-      void loadTransfers();
-    }
+  if (activePage === "Stock Counts") {
+    void loadStockCounts();
+    setActiveStockCount(null);
+    setStockCountError("");
+    setStockCountMessage("");
+  }
 
-    if (activePage === "Expiry Management") {
-      void loadExpiryBatches();
-    }
-  }, [activePage]);
+  if (activePage === "Transfers") {
+    void loadTransfers();
+  }
 
-  async function submitReceipt(event: React.FormEvent<HTMLFormElement>) {
+  if (activePage === "Expiry Management") {
+    void loadExpiryBatches();
+  }
+}, [activePage]);
+
+  // Submit stock receipt
+  async function submitReceipt(
+    event: React.FormEvent<HTMLFormElement>,
+  ) {
     event.preventDefault();
     setPoError("");
     setReceiptMessage("");
@@ -802,7 +848,7 @@ function App() {
 
     try {
       const response = await fetch(
-        `/api/v1/purchase-orders/${selectedPOId}/receipts`,
+        `${API_BASE_URL}/purchase-orders/${selectedPOId}/receipts`,
         {
           method: "POST",
           headers,
@@ -831,7 +877,9 @@ function App() {
 
       if (!response.ok) {
         throw new Error(
-          result.error || result.message || "Could not receive stock.",
+          result.error ||
+            result.message ||
+            "Could not receive stock.",
         );
       }
 
@@ -845,18 +893,25 @@ function App() {
       await loadItems(search);
     } catch (err) {
       setPoError(
-        err instanceof Error ? err.message : "Could not receive stock.",
+        err instanceof Error
+          ? err.message
+          : "Could not receive stock.",
       );
     }
   }
 
-  async function createTransfer(event: React.FormEvent<HTMLFormElement>) {
+  // Create stock transfer
+  async function createTransfer(
+    event: React.FormEvent<HTMLFormElement>,
+  ) {
     event.preventDefault();
     setTransferError("");
     setTransferMessage("");
 
     if (sourceLocationId === destinationLocationId) {
-      setTransferError("Source and destination locations must be different.");
+      setTransferError(
+        "Source and destination locations must be different.",
+      );
       return;
     }
 
@@ -866,26 +921,31 @@ function App() {
     }
 
     try {
-      const response = await fetch("/api/v1/stock-transfers", {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          sourceLocationId,
-          destinationLocationId,
-          lines: [
-            {
-              itemId: transferItemId,
-              quantity: transferQuantity,
-            },
-          ],
-        }),
-      });
+      const response = await fetch(
+        `${API_BASE_URL}/stock-transfers`,
+        {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            sourceLocationId,
+            destinationLocationId,
+            lines: [
+              {
+                itemId: transferItemId,
+                quantity: transferQuantity,
+              },
+            ],
+          }),
+        },
+      );
 
       const result = await response.json();
 
       if (!response.ok) {
         throw new Error(
-          result.error || result.message || "Could not create transfer.",
+          result.error ||
+            result.message ||
+            "Could not create transfer.",
         );
       }
 
@@ -893,18 +953,24 @@ function App() {
 
       setTransfers((previous) => [created, ...previous]);
 
-      setTransferMessage("Transfer created successfully. It is now a draft.");
+      setTransferMessage(
+        "Transfer created successfully. It is now a draft.",
+      );
+
       setTransferQuantity("");
       setTransferItemId("");
 
       await loadItems(search);
     } catch (err) {
       setTransferError(
-        err instanceof Error ? err.message : "Could not create transfer.",
+        err instanceof Error
+          ? err.message
+          : "Could not create transfer.",
       );
     }
   }
 
+  // Dispatch or receive stock transfer
   async function performTransferAction(
     transferId: string,
     action: "dispatch" | "receive",
@@ -914,7 +980,7 @@ function App() {
 
     try {
       const response = await fetch(
-        `/api/v1/stock-transfers/${transferId}/${action}`,
+        `${API_BASE_URL}/stock-transfers/${transferId}/${action}`,
         {
           method: "POST",
           headers,
@@ -1034,7 +1100,9 @@ function App() {
       <main className="main-content">
         <header className="topbar">
           <div>
-            <span className="topbar-label">GREENKETTLE PHARMACY GROUP</span>
+            <span className="topbar-label">
+              GREENKETTLE PHARMACY GROUP
+            </span>
             <p>Inventory Management Workspace</p>
           </div>
 
@@ -1105,7 +1173,8 @@ function App() {
                 <div>
                   <h2>{editingId ? "Edit Item" : "Add New Item"}</h2>
                   <p>
-                    Enter product information to manage your pharmacy inventory.
+                    Enter product information to manage your pharmacy
+                    inventory.
                   </p>
                 </div>
               </div>
@@ -1163,7 +1232,9 @@ function App() {
               <div className="card-heading">
                 <div>
                   <h2>Inventory Items</h2>
-                  <p>View and manage your registered pharmacy products.</p>
+                  <p>
+                    View and manage your registered pharmacy products.
+                  </p>
                 </div>
                 <span className="item-count">{items.length} items</span>
               </div>
@@ -1237,7 +1308,9 @@ function App() {
                         <td>
                           <span
                             className={
-                              item.isActive ? "active-badge" : "inactive-badge"
+                              item.isActive
+                                ? "active-badge"
+                                : "inactive-badge"
                             }
                           >
                             {item.isActive ? "Active" : "Discontinued"}
@@ -1255,7 +1328,9 @@ function App() {
                           {item.isActive && (
                             <button
                               className="danger-button"
-                              onClick={() => void discontinueItem(item.id)}
+                              onClick={() =>
+                                void discontinueItem(item.id)
+                              }
                             >
                               Discontinue
                             </button>
@@ -1273,7 +1348,9 @@ function App() {
             <div className="card-heading">
               <div>
                 <h2>Purchase Orders</h2>
-                <p>View supplier orders and track received quantities.</p>
+                <p>
+                  View supplier orders and track received quantities.
+                </p>
               </div>
               <button
                 className="secondary-button"
@@ -1305,8 +1382,12 @@ function App() {
                 <tbody>
                   {purchaseOrders.map((order) => (
                     <tr key={order.id}>
-                      <td><strong>{order.orderNumber}</strong></td>
-                      <td>{order.supplier?.name || "Unknown supplier"}</td>
+                      <td>
+                        <strong>{order.orderNumber}</strong>
+                      </td>
+                      <td>
+                        {order.supplier?.name || "Unknown supplier"}
+                      </td>
                       <td>
                         {order.items.map((item) => (
                           <div key={item.id}>
@@ -1323,11 +1404,13 @@ function App() {
                       <td>
                         <button
                           className="edit-button"
-                          disabled={!order.items.some(
-                            (item) =>
-                              Number(item.orderedQuantity) >
-                              Number(item.receivedQuantity),
-                          )}
+                          disabled={
+                            !order.items.some(
+                              (item) =>
+                                Number(item.orderedQuantity) >
+                                Number(item.receivedQuantity),
+                            )
+                          }
                           onClick={() => {
                             setSelectedPOId(order.id);
 
@@ -1359,7 +1442,9 @@ function App() {
             <div className="card-heading">
               <div>
                 <h2>Receive Stock</h2>
-                <p>Record a delivery against an existing purchase order.</p>
+                <p>
+                  Record a delivery against an existing purchase order.
+                </p>
               </div>
               <button
                 className="secondary-button"
@@ -1726,8 +1811,9 @@ function App() {
                           {transfer.lines?.map((line) => (
                             <div key={line.id}>
                               {line.item?.itemName ||
-                                items.find((item) => item.id === line.itemId)
-                                  ?.itemName ||
+                                items.find(
+                                  (item) => item.id === line.itemId,
+                                )?.itemName ||
                                 "Inventory item"}
                             </div>
                           ))}
@@ -1924,13 +2010,14 @@ function App() {
                 <p className="page-description">
                   Note: Expiry quantities are calculated from movements
                   containing batch and expiry information. Transfers without
-                  batch details may not be reflected correctly in this report.
+                  batch details may not be reflected correctly in this
+                  report.
                 </p>
               </>
             )}
           </section>
-                ) : activePage === "Stock Counts" ? (
-                    <section className="stock-count-page">
+        ) : activePage === "Stock Counts" ? (
+          <section className="stock-count-page">
             {/* Header */}
             <div className="stock-count-header">
               <div>
@@ -1962,7 +2049,7 @@ function App() {
                   <p>Completed</p>
                   <h3>
                     {stockCounts.filter(
-                      (count) => count.status === "COMPLETED"
+                      (count) => count.status === "COMPLETED",
                     ).length}
                   </h3>
                 </div>
@@ -1974,7 +2061,7 @@ function App() {
                   <p>Pending</p>
                   <h3>
                     {stockCounts.filter(
-                      (count) => count.status === "DRAFT"
+                      (count) => count.status === "DRAFT",
                     ).length}
                   </h3>
                 </div>
@@ -2049,7 +2136,9 @@ function App() {
                 <div className="stock-empty-state">
                   <span>▤</span>
                   <h3>No stock counts yet</h3>
-                  <p>Create your first stock count session to get started.</p>
+                  <p>
+                    Create your first stock count session to get started.
+                  </p>
                 </div>
               ) : (
                 <div className="table-wrapper">
@@ -2088,7 +2177,9 @@ function App() {
                           </td>
 
                           <td>
-                            {new Date(count.createdAt).toLocaleDateString()}
+                            {new Date(
+                              count.createdAt,
+                            ).toLocaleDateString()}
                           </td>
 
                           <td>
@@ -2173,15 +2264,17 @@ function App() {
                                 activeStockCount.status === "COMPLETED"
                               }
                               value={
-                                line.countedQuantity !== null &&
+                                countedQuantities[line.id] ??
+                                (line.countedQuantity !== null &&
                                 line.countedQuantity !== undefined &&
                                 line.countedQuantity.trim() !== ""
                                   ? line.countedQuantity
                                   : line.variance !== null
                                     ? String(
-                                        Number(line.systemQuantity) + Number(line.variance)
+                                        Number(line.systemQuantity) +
+                                          Number(line.variance),
                                       )
-                                    : ""
+                                    : "")
                               }
                               onChange={(event) =>
                                 setCountedQuantities((previous) => ({
