@@ -51,7 +51,7 @@ function validateTransferLines(value: unknown): TransferLineInput[] {
     throw new TransferRequestError("Transfer must contain 1 to 100 lines", 400);
   }
 
-  return value.map((line, index) => {
+  const validatedLines = value.map((line, index) => {
     if (!isRecord(line)) {
       throw new TransferRequestError(
         `Transfer line ${index + 1} must be an object`,
@@ -122,6 +122,18 @@ function validateTransferLines(value: unknown): TransferLineInput[] {
       ...(typeof unitCost === "string" ? { unitCost } : {})
     };
   });
+
+  // Prevent duplicate item entries in a single transfer.
+  const uniqueItems = new Set(validatedLines.map(line => line.itemId));
+
+  if (uniqueItems.size !== validatedLines.length) {
+    throw new TransferRequestError(
+      "Duplicate items are not allowed in a stock transfer",
+      400
+    );
+  }
+
+  return validatedLines;
 }
 
 function isNonnegativeBalanceError(error: unknown): boolean {
@@ -286,7 +298,12 @@ export function createStockTransferRouter(
         );
       }
 
-      if (sourceLocationId === destinationLocationId) {
+      const normalizedSourceLocationId = sourceLocationId.trim();
+      const normalizedDestinationLocationId = destinationLocationId.trim();
+
+      if (
+        normalizedSourceLocationId === normalizedDestinationLocationId
+      ) {
         throw new TransferRequestError(
           "Source and destination locations must differ",
           400
@@ -294,7 +311,11 @@ export function createStockTransferRouter(
       }
 
       const lines = validateTransferLines(request.body.lines);
-      const locationIds = [sourceLocationId, destinationLocationId];
+
+      const locationIds = [
+        normalizedSourceLocationId,
+        normalizedDestinationLocationId
+      ];
 
       const locations = await database.location.findMany({
         where: {
@@ -329,8 +350,8 @@ export function createStockTransferRouter(
         const created = await transaction.stockTransfer.create({
           data: {
             companyId,
-            sourceLocationId,
-            destinationLocationId,
+            sourceLocationId: normalizedSourceLocationId,
+            destinationLocationId: normalizedDestinationLocationId,
             createdByRef: actorRef
           },
           select: { id: true }
