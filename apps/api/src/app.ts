@@ -7,8 +7,44 @@ import receivingRouter from "./routes/receiving.js";
 import { resolveDevelopmentActor } from "./middleware/actorAuthorization.js";
 import { publishStockUpdate } from "./socket.js";
 import { createStockTransferRouter } from "./routes/stockTransfers.js";
+import { createStockCountRouter } from "./routes/stockCounts.js";
 
 const app = express();
+
+// CORS configuration
+const allowedOrigins = [
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  "http://localhost:5174",
+  "http://127.0.0.1:5174",
+  "https://stock-room-murex.vercel.app"
+];
+
+app.use((request, response, next) => {
+  const origin = request.headers.origin;
+
+  if (origin && allowedOrigins.includes(origin)) {
+    response.setHeader("Access-Control-Allow-Origin", origin);
+    response.setHeader("Vary", "Origin");
+
+    response.setHeader(
+      "Access-Control-Allow-Headers",
+      "Content-Type, x-company-id, x-actor-ref"
+    );
+
+    response.setHeader(
+      "Access-Control-Allow-Methods",
+      "GET, POST, PATCH, PUT, DELETE, OPTIONS"
+    );
+  }
+
+  if (request.method === "OPTIONS") {
+    response.sendStatus(204);
+    return;
+  }
+
+  next();
+});
 
 app.use(express.json());
 
@@ -31,8 +67,22 @@ app.use(
   })
 );
 
-// Stock transfer routes
-app.use(createStockTransferRouter());
+// Stock transfer routes with development actor authorization
+app.use(
+  createStockTransferRouter({
+    resolveAuthorizedActorRef: resolveDevelopmentActor
+  })
+);
+
+// Stock count routes with development actor authorization
+app.use(
+  createStockCountRouter({
+    resolveAuthorizedActorRef: resolveDevelopmentActor,
+    emitStockUpdate: ({ companyId, itemId, locationId }) => {
+      publishStockUpdate(companyId, itemId, locationId);
+    }
+  })
+);
 
 // Items API authorization
 app.use("/api/v1/items", async (request, response, next) => {
@@ -102,6 +152,7 @@ app.get("/api/v1/items", async (request, response) => {
     response.json(items);
   } catch (error) {
     console.error("Retrieve items error:", error);
+
     response.status(500).json({
       error: "Could not retrieve items"
     });
@@ -148,6 +199,7 @@ app.post("/api/v1/items", async (request, response) => {
     response.status(201).json(item);
   } catch (error) {
     console.error("Create item error:", error);
+
     response.status(500).json({
       error: "Could not create item. Check for duplicate barcode."
     });
@@ -176,7 +228,9 @@ app.patch("/api/v1/items/:id", async (request, response) => {
         companyId
       },
       data: {
-        ...(typeof itemName === "string" ? { itemName: itemName.trim() } : {}),
+        ...(typeof itemName === "string"
+          ? { itemName: itemName.trim() }
+          : {}),
         ...(typeof genericName === "string" ? { genericName } : {}),
         ...(typeof manufacturer === "string" ? { manufacturer } : {}),
         ...(typeof form === "string" ? { form } : {}),
@@ -188,13 +242,18 @@ app.patch("/api/v1/items/:id", async (request, response) => {
     });
 
     if (item.count === 0) {
-      response.status(404).json({ error: "Item not found" });
+      response.status(404).json({
+        error: "Item not found"
+      });
       return;
     }
 
-    response.json({ message: "Item updated successfully" });
+    response.json({
+      message: "Item updated successfully"
+    });
   } catch (error) {
     console.error("Update item error:", error);
+
     response.status(500).json({
       error: "Could not update item"
     });
@@ -211,17 +270,24 @@ app.patch("/api/v1/items/:id/discontinue", async (request, response) => {
         id: request.params.id,
         companyId
       },
-      data: { isActive: false }
+      data: {
+        isActive: false
+      }
     });
 
     if (result.count === 0) {
-      response.status(404).json({ error: "Item not found" });
+      response.status(404).json({
+        error: "Item not found"
+      });
       return;
     }
 
-    response.json({ message: "Item discontinued successfully" });
+    response.json({
+      message: "Item discontinued successfully"
+    });
   } catch (error) {
     console.error("Discontinue item error:", error);
+
     response.status(500).json({
       error: "Could not discontinue item"
     });

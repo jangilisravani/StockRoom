@@ -8,39 +8,50 @@ const router = express.Router();
 
 const quantityPattern = /^(?:0|[1-9]\d{0,14})(?:\.\d{1,3})?$/;
 
-// Verify company and actor
-router.use(async (request, response, next) => {
-  const companyId = request.header("x-company-id");
-  const actorRef = request.header("x-actor-ref");
+// Verify company and actor only for receiving requests
+router.use(
+  "/api/v1/purchase-orders/:purchaseOrderId/receipts",
+  async (request, response, next) => {
+    const companyId = request.header("x-company-id");
+    const actorRef = request.header("x-actor-ref");
 
-  if (!companyId) {
-    response.status(400).json({ error: "Company ID is required" });
-    return;
-  }
-
-  if (!actorRef?.trim()) {
-    response.status(403).json({ error: "Actor reference is required" });
-    return;
-  }
-
-  try {
-    const company = await prisma.company.findUnique({
-      where: { id: companyId },
-      select: { id: true }
-    });
-
-    if (!company) {
-      response.status(404).json({ error: "Company not found" });
+    if (!companyId) {
+      response.status(400).json({
+        error: "Company ID is required"
+      });
       return;
     }
 
-    next();
-  } catch {
-    response.status(500).json({
-      error: "Could not verify company"
-    });
+    if (!actorRef?.trim()) {
+      response.status(403).json({
+        error: "Actor reference is required"
+      });
+      return;
+    }
+
+    try {
+      const company = await prisma.company.findUnique({
+        where: { id: companyId },
+        select: { id: true }
+      });
+
+      if (!company) {
+        response.status(404).json({
+          error: "Company not found"
+        });
+        return;
+      }
+
+      next();
+    } catch (error) {
+      console.error("Company verification failed:", error);
+
+      response.status(500).json({
+        error: "Could not verify company"
+      });
+    }
   }
-});
+);
 
 // POST /api/v1/purchase-orders/:purchaseOrderId/receipts
 router.post(
@@ -171,9 +182,6 @@ router.post(
             if (quantity > remaining) {
               throw new Error("OVER_RECEIPT");
             }
-
-            const newReceivedQuantity =
-              alreadyReceived + quantity;
 
             await tx.purchaseOrderItem.update({
               where: { id: poItem.id },

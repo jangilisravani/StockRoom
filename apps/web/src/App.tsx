@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { io } from "socket.io-client";
 
-const API_URL = "/api/v1/items";
-const SOCKET_URL = "http://localhost:3000";
+const API_URL = "https://stockroom-v51o.onrender.com/api/v1/items";
+const SOCKET_URL = "https://stockroom-v51o.onrender.com";
 const COMPANY_ID = "3923aa28-e669-471e-b8e6-4b384f6146df";
 
 const headers = {

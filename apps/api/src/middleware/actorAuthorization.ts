@@ -7,7 +7,9 @@ export async function resolveDevelopmentActor(
   request: Request,
   companyId: string
 ): Promise<string | null> {
-  if (process.env.NODE_ENV !== "development") {
+  const isDemoMode = process.env.STOCKROOM_DEMO_MODE === "true";
+
+  if (process.env.NODE_ENV !== "development" && !isDemoMode) {
     return null;
   }
 

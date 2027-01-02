@@ -5,32 +5,42 @@ const router = express.Router();
 
 const quantityPattern = /^(?:0|[1-9]\d{0,14})(?:\.\d{1,3})?$/;
 
-// Check company ID
-router.use(async (request, response, next) => {
-  const companyId = request.header("x-company-id");
+// Check company ID only for supplier and purchase-order routes
+router.use(
+  ["/api/v1/suppliers", "/api/v1/purchase-orders"],
+  async (request, response, next) => {
+    const companyId = request.header("x-company-id");
 
-  if (!companyId) {
-    response.status(400).json({ error: "Company ID is required" });
-    return;
-  }
-
-  try {
-    const company = await prisma.company.findUnique({
-      where: { id: companyId },
-      select: { id: true }
-    });
-
-    if (!company) {
-      response.status(404).json({ error: "Company not found" });
+    if (!companyId) {
+      response.status(400).json({
+        error: "Company ID is required"
+      });
       return;
     }
 
-    next();
-  } catch (error) {
-    console.error("Company verification failed:", error);
-    response.status(500).json({ error: "Could not verify company" });
+    try {
+      const company = await prisma.company.findUnique({
+        where: { id: companyId },
+        select: { id: true }
+      });
+
+      if (!company) {
+        response.status(404).json({
+          error: "Company not found"
+        });
+        return;
+      }
+
+      next();
+    } catch (error) {
+      console.error("Company verification failed:", error);
+
+      response.status(500).json({
+        error: "Could not verify company"
+      });
+    }
   }
-});
+);
 
 // Create a supplier
 router.post("/api/v1/suppliers", async (request, response) => {
@@ -39,7 +49,9 @@ router.post("/api/v1/suppliers", async (request, response) => {
     const { name, email, phone, address } = request.body;
 
     if (typeof name !== "string" || !name.trim()) {
-      response.status(400).json({ error: "Supplier name is required" });
+      response.status(400).json({
+        error: "Supplier name is required"
+      });
       return;
     }
 
@@ -71,26 +83,37 @@ router.post("/api/v1/purchase-orders", async (request, response) => {
     const { supplierId, orderNumber, items } = request.body;
 
     if (typeof supplierId !== "string" || !supplierId.trim()) {
-      response.status(400).json({ error: "Supplier ID is required" });
+      response.status(400).json({
+        error: "Supplier ID is required"
+      });
       return;
     }
 
     if (typeof orderNumber !== "string" || !orderNumber.trim()) {
-      response.status(400).json({ error: "Order number is required" });
+      response.status(400).json({
+        error: "Order number is required"
+      });
       return;
     }
 
     if (!Array.isArray(items) || items.length === 0) {
-      response.status(400).json({ error: "At least one item is required" });
+      response.status(400).json({
+        error: "At least one item is required"
+      });
       return;
     }
 
     const supplier = await prisma.supplier.findFirst({
-      where: { id: supplierId, companyId }
+      where: {
+        id: supplierId,
+        companyId
+      }
     });
 
     if (!supplier) {
-      response.status(404).json({ error: "Supplier not found" });
+      response.status(404).json({
+        error: "Supplier not found"
+      });
       return;
     }
 
